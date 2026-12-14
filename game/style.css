@@ -1,0 +1,390 @@
+/**
+ * style.css — 全部样式（BEM 命名，界面流转用 .screen--active 控制显隐）
+ * 视觉风格仿《贪吃蛇大作战》：明亮渐变背景、圆角面板、圆润按钮。
+ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #a8e063 0%, #56ab2f 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent; /* 触屏点击不闪现灰色高亮 */
+  overscroll-behavior: none; /* 防止触屏滑动把整页拖动 */
+}
+
+.app {
+  width: 100%;
+  max-width: 640px;
+  padding: 16px;
+}
+
+/* ===== 三屏流转：仅 .screen--active 可见 ===== */
+.screen {
+  display: none;
+}
+
+.screen--active {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ===== 通用面板与按钮 ===== */
+.panel {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 24px;
+  padding: 36px 44px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  text-align: center;
+  width: 100%;
+  max-width: 420px;
+}
+
+.btn {
+  border: none;
+  border-radius: 999px;
+  padding: 14px 40px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  margin-top: 12px;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn--primary {
+  background: linear-gradient(135deg, #ffb347, #ff7b25);
+  color: #fff;
+  width: 100%;
+}
+
+.btn--ghost {
+  background: transparent;
+  color: #56ab2f;
+  border: 2px solid #56ab2f;
+  width: 100%;
+}
+
+/* ===== 开始界面 ===== */
+.menu__title {
+  font-size: 32px;
+  color: #2d5016;
+  margin-bottom: 8px;
+}
+
+.menu__best {
+  color: #7a8b6f;
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+
+.menu__section {
+  margin-bottom: 20px;
+}
+
+.menu__section-title {
+  font-size: 15px;
+  color: #5b6b52;
+  margin-bottom: 10px;
+}
+
+.menu__difficulty {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.menu__difficulty-btn {
+  flex: 1;
+  border: 2px solid #d5e4c7;
+  background: #f4faf0;
+  border-radius: 14px;
+  padding: 10px 0;
+  min-height: 44px; /* Apple HIG 触控目标下限，保证触屏可点 */
+  font-size: 16px;
+  font-weight: 600;
+  color: #5b6b52;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.menu__difficulty-btn--selected {
+  background: linear-gradient(135deg, #7bed9f, #2ed5a0);
+  border-color: #2ed5a0;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(46, 213, 160, 0.4);
+}
+
+/* 障碍物开关（滑动开关样式） */
+.menu__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 0; /* 扩大触控热区至 44px 上下限 */
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.menu__toggle input {
+  display: none;
+}
+
+.menu__toggle-slider {
+  width: 48px;
+  height: 26px;
+  border-radius: 999px;
+  background: #cfd8c3;
+  position: relative;
+  transition: background 0.2s ease;
+}
+
+.menu__toggle-slider::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.menu__toggle input:checked + .menu__toggle-slider {
+  background: #2ed5a0;
+}
+
+.menu__toggle input:checked + .menu__toggle-slider::after {
+  transform: translateX(22px);
+}
+
+.menu__toggle-label {
+  font-size: 15px;
+  color: #5b6b52;
+  font-weight: 600;
+}
+
+.menu__help {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px dashed #d5e4c7;
+  color: #8a9a7f;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+/* ===== 游戏界面 HUD ===== */
+.hud {
+  width: 100%;
+  max-width: 576px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 16px;
+  padding: 10px 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  font-size: 15px;
+  color: #5b6b52;
+  font-weight: 600;
+}
+
+.hud__value {
+  color: #ff7b25;
+  font-size: 20px;
+  font-weight: 800;
+  margin-left: 4px;
+}
+
+.hud__effects {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+/* 道具倒计时徽标：默认隐藏，.hud__effect--active 时显示 */
+.hud__effect {
+  display: none;
+  background: linear-gradient(135deg, #e8f7ef, #d3f2e3);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d7a5f;
+}
+
+.hud__effect--active {
+  display: inline-block;
+}
+
+/* ===== 画布与暂停遮罩 ===== */
+.game-board {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  line-height: 0;
+}
+
+#game-canvas {
+  /* CSS 只改显示尺寸，内部逻辑坐标（网格 × CELL_PX）不变；正方形比例由等宽高等式保证 */
+  width: min(576px, 90vw);
+  height: min(576px, 90vw);
+  max-width: calc(100vw - 32px); /* 预留 .app 的 16px 边距，保证画布不超出窄屏视口 */
+  max-height: calc(100vw - 32px);
+  display: block;
+  touch-action: none; /* 禁用画布默认触摸滚动/缩放，滑动交给 InputHandler 识别 */
+}
+
+/* ===== 虚拟方向键（D-pad）=====
+   TODO: 实现决策 — 显示策略为架构文档未覆盖的新决策：
+   默认隐藏（桌面端无需）；仅在触屏设备（pointer: coarse）或窄屏（≤640px）时显示。
+   布局为 3×3 网格，中央为暂停钮，容器位于画布下方，不遮挡游戏区域。 */
+.dpad {
+  display: none;
+  grid-template-columns: repeat(3, 64px);
+  grid-template-rows: repeat(3, 64px);
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.dpad__btn {
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2d5016;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  touch-action: manipulation; /* 禁用双击缩放延迟，保留其余手势 */
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+
+.dpad__btn:active {
+  transform: scale(0.9);
+  background: #d3f2e3;
+}
+
+.dpad__btn--pause {
+  background: linear-gradient(135deg, #ffb347, #ff7b25);
+  color: #fff;
+}
+
+.dpad__btn--up    { grid-area: 1 / 2; }
+.dpad__btn--left  { grid-area: 2 / 1; }
+.dpad__btn--pause { grid-area: 2 / 2; }
+.dpad__btn--right { grid-area: 2 / 3; }
+.dpad__btn--down  { grid-area: 3 / 2; }
+
+.paused-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(30, 40, 25, 0.55);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.6;
+}
+
+.paused-overlay--visible {
+  display: flex;
+}
+
+.paused-overlay__text {
+  color: #fff;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 6px;
+}
+
+.paused-overlay__hint {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 15px;
+  margin-top: 8px;
+}
+
+.game-tip {
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+}
+
+/* ===== 结算界面 ===== */
+.gameover__title {
+  font-size: 30px;
+  color: #e0503c;
+  margin-bottom: 18px;
+}
+
+.gameover__score {
+  font-size: 20px;
+  color: #2d5016;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.gameover__best {
+  font-size: 15px;
+  color: #7a8b6f;
+  margin-bottom: 20px;
+}
+
+/* ===== 触屏 / 窄屏适配 ===== */
+@media (pointer: coarse), (max-width: 640px) {
+  .dpad {
+    display: grid;
+  }
+
+  .panel {
+    padding: 24px 20px;
+  }
+
+  .menu__title {
+    font-size: 26px;
+  }
+
+  .hud {
+    font-size: 13px;
+    gap: 10px;
+    padding: 8px 12px;
+  }
+
+  .hud__value {
+    font-size: 17px;
+  }
+
+  .game-tip {
+    display: none; /* 窄屏隐藏键盘提示，避免与 D-pad 争抢纵向空间 */
+  }
+}
+
+@media (max-width: 400px) {
+  .dpad {
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(3, 56px);
+    gap: 6px;
+  }
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!--
+  index.html — 贪吃蛇小游戏主入口（双击即可游玩，纯离线零依赖）
+  结构：开始 / 游戏 / 结算三屏 + 单 canvas；经典 script 标签按依赖顺序引入
+  （架构 §6 ADR-1：file:// 协议下 ES Module 会被 CORS 拦截，禁用 type="module"）。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>贪吃蛇大作战</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+
+    <!-- 开始界面：标题 + 难度选择 + 障碍物开关 + 开始按钮 + 操作说明 -->
+    <section id="screen-menu" class="screen screen--active">
+      <div class="panel menu">
+        <h1 class="menu__title">🐍 贪吃蛇大作战</h1>
+        <p class="menu__best">历史最高分：<span id="menu-best">0</span></p>
+
+        <div class="menu__section">
+          <h2 class="menu__section-title">选择难度</h2>
+          <div class="menu__difficulty">
+            <button type="button" class="menu__difficulty-btn" data-difficulty="easy">简单</button>
+            <button type="button" class="menu__difficulty-btn menu__difficulty-btn--selected" data-difficulty="normal">中等</button>
+            <button type="button" class="menu__difficulty-btn" data-difficulty="hard">困难</button>
+          </div>
+        </div>
+
+        <div class="menu__section">
+          <label class="menu__toggle">
+            <input type="checkbox" id="obstacle-toggle" checked />
+            <span class="menu__toggle-slider"></span>
+            <span class="menu__toggle-label">开启障碍物</span>
+          </label>
+        </div>
+
+        <button type="button" id="btn-start" class="btn btn--primary">开始游戏</button>
+
+        <div class="menu__help">
+          <p>🎮 方向键 / WASD 控制移动（触屏：滑动画布或使用虚拟方向键）</p>
+          <p>⏸ 空格键 / 中央 ⏸ 按钮 暂停 / 继续</p>
+          <p>🍎 +10 分　⚡ 加速 5s　❄ 减速 5s　★ 双倍分 10s</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 游戏界面：HUD（分数 / 最高分 / 道具倒计时）+ 画布 + 暂停遮罩 -->
+    <section id="screen-game" class="screen">
+      <div class="hud">
+        <div class="hud__item">分数 <span id="hud-score" class="hud__value">0</span></div>
+        <div class="hud__item">最高分 <span id="hud-best" class="hud__value">0</span></div>
+        <div class="hud__effects">
+          <span id="effect-speed" class="hud__effect"></span>
+          <span id="effect-double" class="hud__effect"></span>
+        </div>
+      </div>
+      <div class="game-board">
+        <canvas id="game-canvas"></canvas>
+        <div id="paused-overlay" class="paused-overlay">
+          <div class="paused-overlay__text">已暂停</div>
+          <div class="paused-overlay__hint">按空格键继续</div>
+        </div>
+      </div>
+      <p class="game-tip">方向键 / WASD 移动 · 空格暂停</p>
+
+      <!-- 虚拟方向键：移动端/窄屏显示（CSS 媒体查询控制），桌面端隐藏；
+           位于画布下方不遮挡游戏区，由 main.js 装配到 InputHandler -->
+      <div id="dpad" class="dpad" aria-label="虚拟方向键">
+        <button type="button" class="dpad__btn dpad__btn--up" data-dir="up" aria-label="向上">▲</button>
+        <button type="button" class="dpad__btn dpad__btn--left" data-dir="left" aria-label="向左">◀</button>
+        <button type="button" class="dpad__btn dpad__btn--pause" data-action="pause" aria-label="暂停 / 继续">⏸</button>
+        <button type="button" class="dpad__btn dpad__btn--right" data-dir="right" aria-label="向右">▶</button>
+        <button type="button" class="dpad__btn dpad__btn--down" data-dir="down" aria-label="向下">▼</button>
+      </div>
+    </section>
+
+    <!-- 结算界面：本局分数 + 最高分 + 重新开始 / 返回菜单 -->
+    <section id="screen-gameover" class="screen">
+      <div class="panel gameover">
+        <h1 class="gameover__title">游戏结束</h1>
+        <p class="gameover__score">本局得分：<span id="final-score">0</span></p>
+        <p class="gameover__best">历史最高：<span id="final-best">0</span></p>
+        <button type="button" id="btn-restart" class="btn btn--primary">重新开始</button>
+        <button type="button" id="btn-menu" class="btn btn--ghost">返回菜单</button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 按依赖顺序引入（无 ES Module，全局命名空间 window.SnakeGame） -->
+  <script src="config.js"></script>
+  <script src="event-bus.js"></script>
+  <script src="input-handler.js"></script>
+  <script src="snake.js"></script>
+  <script src="reward-manager.js"></script>
+  <script src="obstacle-manager.js"></script>
+  <script src="game-engine.js"></script>
+  <script src="renderer.js"></script>
+  <script src="ui-manager.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

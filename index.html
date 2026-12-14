@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>如何让 4 个 Agent 不互相甩锅 · 多智能体编排管线</title>
+<style>
+  :root{
+    --bg:#f6f5f1;
+    --surface:#fffefc;
+    --ink:#171a17;
+    --ink2:#4c524a;
+    --ink3:#83887f;
+    --line:#dedcd3;
+    --line2:#c3c1b6;
+    --accent:#16524a;
+    --accent-soft:#e4ece8;
+    --warn:#a33d2b;
+    --warn-soft:#f7e8e4;
+    --ok:#1e6b46;
+    --ok-soft:#e6f0e9;
+    --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",system-ui,-apple-system,sans-serif;
+    --mono:"JetBrains Mono","Cascadia Code","SFMono-Regular",Consolas,"Courier New",monospace;
+    --max:1080px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--sans);font-size:16px;line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent-soft);}
+  a{color:inherit;}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 32px;}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:20;background:rgba(246,245,241,.9);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  }
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:56px;}
+  .brand{font-size:13px;letter-spacing:.02em;}
+  .brand b{font-weight:600;}
+  .brand span{color:var(--ink3);}
+  .nav{display:flex;gap:22px;font-family:var(--mono);font-size:11.5px;}
+  .nav a{text-decoration:none;color:var(--ink3);transition:color .15s;}
+  .nav a:hover{color:var(--accent);}
+  @media (max-width:720px){ .nav{display:none;} }
+
+  /* ---------- hero ---------- */
+  .hero{padding:96px 0 72px;border-bottom:1px solid var(--line);}
+  .eyebrow{
+    font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--accent);margin:0 0 26px;
+  }
+  .title-row{
+    display:flex;align-items:flex-end;justify-content:space-between;
+    gap:36px;flex-wrap:wrap;margin:0 0 30px;
+  }
+  h1{
+    font-size:clamp(36px,5.4vw,62px);line-height:1.14;letter-spacing:-.022em;
+    font-weight:700;margin:0;max-width:15em;
+  }
+  h1 em{font-style:normal;position:relative;white-space:nowrap;}
+  h1 em::after{
+    content:"";position:absolute;left:0;right:0;bottom:.08em;height:.28em;
+    background:var(--accent-soft);z-index:-1;
+  }
+  .cta{
+    flex:none;display:inline-flex;flex-direction:column;gap:1px;
+    padding:15px 24px 14px;margin-bottom:6px;
+    background:var(--accent);color:#fff;text-decoration:none;border-radius:10px;
+    transition:background .16s ease,transform .16s ease;
+    min-height:44px;
+  }
+  .cta:hover{background:#0f3f38;transform:translateY(-1px);}
+  .cta .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;opacity:.66;}
+  .cta .v{font-size:16.5px;font-weight:600;letter-spacing:-.01em;line-height:1.5;}
+  .cta .v i{font-style:normal;font-size:12.5px;opacity:.7;margin-left:3px;}
+  .cta .n{font-size:10.5px;opacity:.6;letter-spacing:.01em;}
+  @media (max-width:760px){
+    .title-row{gap:22px;}
+    .cta{align-self:flex-start;padding:12px 20px;}
+    .cta .v{font-size:15px;}
+  }
+  .lead{font-size:17.5px;line-height:1.85;color:var(--ink2);max-width:44em;margin:0 0 40px;}
+  .lead b{color:var(--ink);font-weight:600;}
+  .meta{
+    display:flex;flex-wrap:wrap;gap:10px 28px;font-size:13px;color:var(--ink3);
+    margin-bottom:52px;
+  }
+  .meta span{display:inline-flex;align-items:center;gap:8px;}
+  .meta span::before{content:"";width:4px;height:4px;background:var(--line2);border-radius:50%;}
+  .meta span:first-child::before{display:none;}
+  .stats{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  }
+  .stat{background:var(--surface);padding:20px 22px;}
+  .stat b{display:block;font-size:26px;line-height:1.3;letter-spacing:-.02em;font-weight:600;}
+  .stat b i{font-style:normal;font-size:15px;color:var(--ink3);font-weight:400;}
+  .stat span{font-size:12px;color:var(--ink3);}
+  @media (max-width:760px){ .stats{grid-template-columns:repeat(2,1fr);} .hero{padding:64px 0 48px;} }
+
+  /* ---------- sections ---------- */
+  section{padding:88px 0;border-bottom:1px solid var(--line);}
+  .sec-head{display:flex;gap:20px;align-items:baseline;margin-bottom:44px;}
+  .sec-no{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.1em;flex:none;padding-top:6px;}
+  .sec-head h2{font-size:clamp(24px,3vw,32px);line-height:1.35;letter-spacing:-.015em;font-weight:600;margin:0;}
+  .sec-head h2 small{display:block;font-size:14px;font-weight:400;color:var(--ink3);letter-spacing:0;margin-top:8px;line-height:1.7;}
+
+  /* ---------- problem cards ---------- */
+  .fail{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:36px;}
+  .fail div{
+    background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px 24px;
+  }
+  .fail h3{margin:0 0 8px;font-size:15px;font-weight:600;display:flex;align-items:baseline;gap:10px;}
+  .fail h3 em{font-family:var(--mono);font-style:normal;font-size:11px;color:var(--warn);flex:none;}
+  .fail p{margin:0;font-size:14px;line-height:1.8;color:var(--ink2);}
+  .insight{
+    border-left:3px solid var(--accent);padding:4px 0 4px 22px;margin:0;
+    font-size:17px;line-height:1.8;color:var(--ink);
+  }
+  .insight b{color:var(--accent);}
+  @media (max-width:760px){ .fail{grid-template-columns:1fr;} }
+
+  /* ---------- figure ---------- */
+  figure{margin:0;}
+  .figbox{
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:26px 22px 18px;
+  }
+  .figbox svg{width:100%;height:auto;display:block;}
+  figcaption{
+    margin-top:20px;padding-top:16px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--ink3);line-height:1.8;
+  }
+  figcaption b{color:var(--ink2);font-weight:600;}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:11.5px;color:var(--ink3);}
+  .legend i{display:inline-block;width:18px;height:0;border-top:1.5px solid var(--ink2);vertical-align:middle;margin-right:7px;}
+  .legend i.dash{border-top-style:dashed;}
+  .legend i.ret{border-color:var(--warn);}
+
+  /* ---------- trace ---------- */
+  .trace{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;}
+  .tr{
+    display:grid;grid-template-columns:58px .82fr .72fr 1.9fr;gap:0;
+    padding:18px 24px;border-top:1px solid var(--line);align-items:start;
+  }
+  .tr:first-child{border-top:none;}
+  .tr.head{
+    background:var(--bg);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+    color:var(--ink3);padding-top:12px;padding-bottom:12px;
+  }
+  .tr .t{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.04em;padding-top:3px;}
+  .tr .rcv{font-size:13.5px;line-height:1.75;color:var(--ink2);padding-right:14px;}
+  .tr .who{font-size:14px;font-weight:600;padding-right:14px;}
+  .tr .who small{display:block;font-weight:400;font-size:11.5px;color:var(--ink3);margin-top:3px;font-family:var(--mono);}
+  .tr .act{font-size:13.5px;line-height:1.8;color:var(--ink2);}
+  .tr .act .tag{
+    display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;
+    background:var(--accent-soft);color:var(--accent);border-radius:4px;
+    padding:2px 7px;margin-bottom:7px;
+  }
+  .tr.loop{background:var(--warn-soft);}
+  .tr.loop .t,.tr.loop .who{color:var(--warn);}
+  .tr.loop .act .tag{background:#f0d9d3;color:var(--warn);}
+  .tr.end{background:var(--ok-soft);}
+  .tr.end .t,.tr.end .who{color:var(--ok);}
+  .tr.end .act .tag{background:#d7e6dd;color:var(--ok);}
+  @media (max-width:820px){
+    .tr{grid-template-columns:44px 1fr;row-gap:6px;padding:16px 18px;}
+    .tr.head{display:none;}
+    .tr .rcv,.tr .who,.tr .act{grid-column:2;}
+    .tr .rcv::before{content:"收到 ";color:var(--ink3);font-size:11px;}
+    .tr .who{font-size:13.5px;}
+  }
+
+  /* ---------- evidence ---------- */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:32px;}
+  .step{background:var(--surface);padding:24px;}
+  .step .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--ink3);display:block;margin-bottom:10px;}
+  .step h3{margin:0 0 10px;font-size:15.5px;font-weight:600;}
+  .step p{margin:0;font-size:13.5px;line-height:1.8;color:var(--ink2);}
+  .step.bad .lbl{color:var(--warn);}
+  .step.good .lbl{color:var(--ok);}
+  .step.bad h3{color:var(--warn);}
+  .step.good h3{color:var(--ok);}
+  @media (max-width:820px){ .steps{grid-template-columns:1fr;} }
+
+  .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+  .fact{border-top:2px solid var(--ink);padding-top:12px;}
+  .fact b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;}
+  .fact span{font-size:12px;color:var(--ink3);line-height:1.7;display:block;margin-top:4px;}
+  @media (max-width:760px){ .facts{grid-template-columns:repeat(2,1fr);} }
+
+  /* ---------- reflection ---------- */
+  .notes{margin:0;padding:0;list-style:none;counter-reset:n;}
+  .notes li{
+    counter-increment:n;position:relative;padding:0 0 22px 46px;
+    border-bottom:1px solid var(--line);margin-bottom:22px;
+  }
+  .notes li:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+  .notes li::before{
+    content:counter(n,decimal-leading-zero);position:absolute;left:0;top:2px;
+    font-family:var(--mono);font-size:11.5px;color:var(--accent);
+  }
+  .notes b{display:block;font-size:15.5px;font-weight:600;margin-bottom:5px;}
+  .notes p{margin:0;font-size:14px;line-height:1.85;color:var(--ink2);}
+
+  footer{padding:56px 0 80px;}
+  .foot{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--ink3);}
+  .foot b{color:var(--ink2);font-weight:600;font-size:13.5px;}
+
+  @media print{
+    body{background:#fff;}
+    .topbar,.nav{display:none;}
+    section{padding:36px 0;break-inside:avoid;}
+    .hero{padding:0 0 32px;}
+    .traces,.trace{box-shadow:none;}
+    .tr{break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <div class="brand"><b>王玟雅</b> <span>/ 作品集</span></div>
+    <nav class="nav">
+      <a href="#problem">01 问题</a>
+      <a href="#structure">02 结构</a>
+      <a href="#trace">03 编排</a>
+      <a href="#evidence">04 验证</a>
+      <a href="#review">05 反思</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">AI 应用 / 多智能体协作 / 2026.11 - 2026.12</p>
+    <div class="title-row">
+      <h1>如何让 4 个 Agent<br /><em>不互相甩锅</em></h1>
+      <a class="cta" href="game/index.html">
+        <span class="k">可玩产物</span>
+        <span class="v">试玩小游戏 <i>↗</i></span>
+        <span class="n">零框架 · 桌面 / 手机均可操作</span>
+      </a>
+    </div>
+    <p class="lead">
+      把一句话需求拆给产品、架构、开发、测试四个 Agent，最后交付一个双击就能玩的浏览器游戏。
+      真正难的不是让它们写出代码，而是让它们<b>不越界、不甩锅、不死循环</b>——
+      我用的办法是把协作当成接口设计：用文件当契约，用一份规范当唯一标准，把判定权和责任方绑在一起。
+    </p>
+    <div class="meta">
+      <span>独立完成</span>
+      <span>CodeBuddy Agent 编排</span>
+      <span>1 主 Agent + 4 SubAgent</span>
+      <span>产物可运行</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>4</b><span>个 SubAgent（产品 / 架构 / 开发 / 测试）</span></div>
+      <div class="stat"><b>13</b><span>个交付文件，零框架依赖</span></div>
+      <div class="stat"><b>58<i>/58</i></b><span>项断言通过，10 个 JS 语法检查通过</span></div>
+      <div class="stat"><b>1</b><span>次真实打回后交付，非一次成功</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">01</div>
+      <h2>问题：多 Agent 的瓶颈不在能力，在接口
+        <small>第一版让它自由协作时，出现了四类固定故障。它们都不是「模型不够聪明」，而是没有约束。</small>
+      </h2>
+    </div>
+
+    <div class="fail">
+      <div>
+        <h3><em>FAIL 01</em>越界</h3>
+        <p>架构师顺手把代码写了，开发者顺手把需求改了。每个角色都在「帮忙」，结果是没人对边界负责。</p>
+      </div>
+      <div>
+        <h3><em>FAIL 02</em>甩锅</h3>
+        <p>测试只报告「有 Bug」，不指出该谁修。架构缺失和需求歧义最后都伪装成代码问题，由开发者兜底。</p>
+      </div>
+      <div>
+        <h3><em>FAIL 03</em>死循环</h3>
+        <p>改一处崩一处，测试反复打回同一处，无人叫停。没有终止条件，管线可以无限烧下去。</p>
+      </div>
+      <div>
+        <h3><em>FAIL 04</em>标准漂移</h3>
+        <p>开发按自己的命名习惯写，测试按另一套标准验收。同一份产出，自检通过、验收不通过。</p>
+      </div>
+    </div>
+
+    <p class="insight">
+      所以我把设计重心从「让 Agent 更聪明」换到三件事：
+      <b>用文件固定交接内容</b>（每个角色的输出就是下一个角色的输入）、
+      <b>把规范收成一份共享 Rule</b>（消除标准漂移）、
+      <b>把判定权和责任方绑定</b>（让打回可路由，并设返工上限）。
+    </p>
+  </div>
+</section>
+
+<section id="structure">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">02</div>
+      <h2>结构：一条串行链，一份横向规范
+        <small>四个角色只通过文档交接，不互相调用；规范不写在各自提示词里，而是抽成一份所有代码相关角色都要遵守的 Rule。</small>
+      </h2>
+    </div>
+
+    <figure>
+      <div class="figbox">
+        <svg viewBox="0 0 1000 500" role="img" aria-label="主 Agent 编排 4 个 SubAgent 的结构图">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#4c524a"></path>
+            </marker>
+            <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#a33d2b"></path>
+            </marker>
+            <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#16524a"></path>
+            </marker>
+          </defs>
+
+          <!-- orchestrator -->
+          <rect x="60" y="24" width="880" height="76" rx="12" fill="#fffefc" stroke="#16524a" stroke-width="1.5"></rect>
+          <text x="86" y="58" font-size="17" font-weight="600" fill="#171a17">主 Agent · 编排器</text>
+          <text x="86" y="80" font-size="11.5" fill="#83887f">唯一用户接口　只调度：不写代码 / 不做架构 / 不做审核</text>
+          <text x="914" y="58" font-size="11" font-weight="600" fill="#16524a" text-anchor="end">编排器决策点</text>
+          <text x="914" y="80" font-size="11" fill="#83887f" text-anchor="end">每步记录「下一步做什么、为什么」</text>
+
+          <!-- dispatch -->
+          <line x1="500" y1="100" x2="500" y2="150" stroke="#16524a" stroke-width="1"></line>
+          <line x1="158" y1="150" x2="854" y2="150" stroke="#c3c1b6" stroke-width="1" stroke-dasharray="4 4"></line>
+          <text x="158" y="138" font-size="11" fill="#83887f" font-family="monospace">派遣指令 = 输入文件 + 期望输出 + 回报内容</text>
+          <line x1="158" y1="150" x2="158" y2="196" stroke="#c3c1b6" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#ara)"></line>
+          <line x1="390" y1="150" x2="390" y2="196" stroke="#c3c1b6" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#ara)"></line>
+          <line x1="622" y1="150" x2="622" y2="196" stroke="#c3c1b6" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#ara)"></line>
+          <line x1="854" y1="150" x2="854" y2="196" stroke="#c3c1b6" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#ara)"></line>
+
+          <!-- role boxes -->
+          <rect x="60" y="196" width="196" height="106" rx="9" fill="#fffefc" stroke="#c3c1b6"></rect>
+          <text x="78" y="224" font-size="15" font-weight="600" fill="#171a17">产品经理</text>
+          <text x="78" y="246" font-size="10.5" fill="#83887f" font-family="monospace">IN：一句话需求</text>
+          <text x="78" y="270" font-size="12.5" font-weight="600" fill="#16524a">OUT：docs/prd.md</text>
+          <text x="78" y="289" font-size="10.5" fill="#83887f">4–6 模块 · 可测验收标准</text>
+
+          <rect x="292" y="196" width="196" height="106" rx="9" fill="#fffefc" stroke="#c3c1b6"></rect>
+          <text x="310" y="224" font-size="15" font-weight="600" fill="#171a17">架构师</text>
+          <text x="310" y="246" font-size="10.5" fill="#83887f" font-family="monospace">IN：docs/prd.md</text>
+          <text x="310" y="270" font-size="12.5" font-weight="600" fill="#16524a">OUT：architecture.md</text>
+          <text x="310" y="289" font-size="10.5" fill="#83887f">组件树 · 数据模型 · 接口</text>
+
+          <rect x="524" y="196" width="196" height="106" rx="9" fill="#fffefc" stroke="#c3c1b6"></rect>
+          <text x="542" y="224" font-size="15" font-weight="600" fill="#171a17">开发者</text>
+          <text x="542" y="246" font-size="10.5" fill="#83887f" font-family="monospace">IN：architecture.md</text>
+          <text x="542" y="270" font-size="12.5" font-weight="600" fill="#16524a">OUT：可运行代码</text>
+          <text x="542" y="289" font-size="10.5" fill="#83887f">13 个文件 · 零框架</text>
+
+          <rect x="756" y="196" width="196" height="106" rx="9" fill="#fffefc" stroke="#c3c1b6"></rect>
+          <text x="774" y="224" font-size="15" font-weight="600" fill="#171a17">测试员</text>
+          <text x="774" y="246" font-size="10" fill="#83887f" font-family="monospace">IN：代码 + 文档</text>
+          <text x="774" y="270" font-size="12.5" font-weight="600" fill="#16524a">OUT：test-report.md</text>
+          <text x="774" y="289" font-size="10.5" fill="#83887f">✅ / ❌ + 责任方</text>
+
+          <!-- handoff -->
+          <line x1="256" y1="249" x2="288" y2="249" stroke="#4c524a" stroke-width="1.4" marker-end="url(#ar)"></line>
+          <line x1="488" y1="249" x2="520" y2="249" stroke="#4c524a" stroke-width="1.4" marker-end="url(#ar)"></line>
+          <line x1="720" y1="249" x2="752" y2="249" stroke="#4c524a" stroke-width="1.4" marker-end="url(#ar)"></line>
+
+          <!-- return edge -->
+          <path d="M952 249 H970 Q978 249 978 241 V70 Q978 62 970 62 H944" fill="none" stroke="#a33d2b" stroke-width="1.6" marker-end="url(#arw)"></path>
+          <text x="930" y="132" font-size="11" fill="#a33d2b" text-anchor="end">判定 + 责任方 → 打回路由</text>
+
+          <!-- rule band -->
+          <rect x="60" y="372" width="880" height="92" rx="12" fill="#e4ece8" stroke="#16524a"></rect>
+          <text x="86" y="406" font-size="15.5" font-weight="600" fill="#16524a">共享 Rule · frontend-spec</text>
+          <text x="86" y="430" font-size="12" fill="#4c524a">技术选型　/　命名规范　/　交付物清单　/　代码质量检查项</text>
+          <text x="914" y="406" font-size="11.5" font-weight="600" fill="#16524a" text-anchor="end">单一事实来源</text>
+          <text x="914" y="430" font-size="11.5" fill="#4c524a" text-anchor="end">写入 → 架构师　执行 → 开发者　校验 → 测试员</text>
+
+          <line x1="390" y1="302" x2="390" y2="372" stroke="#16524a" stroke-width="1" stroke-dasharray="3 3"></line>
+          <line x1="622" y1="302" x2="622" y2="372" stroke="#16524a" stroke-width="1" stroke-dasharray="3 3"></line>
+          <line x1="854" y1="302" x2="854" y2="372" stroke="#16524a" stroke-width="1" stroke-dasharray="3 3"></line>
+          <text x="398" y="342" font-size="10.5" fill="#16524a">校准</text>
+          <text x="630" y="342" font-size="10.5" fill="#16524a">遵守</text>
+          <text x="862" y="342" font-size="10.5" fill="#16524a">校验</text>
+        </svg>
+      </div>
+      <figcaption>
+        <b>读图：</b>实线是交接契约（每个角色的输出物就是下一个角色的唯一输入）；虚线是派遣与规范约束（不是内容流）；
+        红线是判定回流——测试员给出的是「结论 + 责任方」，编排器据此决定把任务打回给谁。
+      </figcaption>
+      <div class="legend">
+        <span><i></i>交接契约</span>
+        <span><i class="dash"></i>派遣 / 规范约束</span>
+        <span><i class="ret"></i>判定回流</span>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section id="trace">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">03</div>
+      <h2>编排：五类判定，四条打回路径，一个熔断
+        <small>下表是这个项目真实的编排过程，包括那次失败。每一行都是一次「编排器决策点」——我不替 Agent 做事，只决定下一个派给谁。</small>
+      </h2>
+    </div>
+
+    <div class="trace">
+      <div class="tr head">
+        <div>时点</div><div>主 Agent 收到什么</div><div>派遣了谁</div><div>派遣指令 / 判定结果</div>
+      </div>
+
+      <div class="tr">
+        <div class="t">t1</div>
+        <div class="rcv">「开发一个贪吃蛇小游戏」</div>
+        <div class="who">产品经理<small>product-manager</small></div>
+        <div class="act"><span class="tag">任务识别 · 启动派遣</span><br />把一句话需求拆成 4–6 个功能模块，每个模块给可测试的验收标准，输出 <code>docs/prd.md</code>。</div>
+      </div>
+
+      <div class="tr">
+        <div class="t">t2</div>
+        <div class="rcv">「PRD 已就绪，路径 docs/prd.md」</div>
+        <div class="who">架构师<small>architect</small></div>
+        <div class="act"><span class="tag">链式传递 · 逐层精化</span><br />读 PRD，产出组件树、数据模型与组件间接口契约；并把「浏览器端、双击即玩」这条产品约束翻译成技术选型，写入共享 Rule。</div>
+      </div>
+
+      <div class="tr">
+        <div class="t">t3</div>
+        <div class="rcv">「架构文档已就绪」</div>
+        <div class="who">开发者<small>developer</small></div>
+        <div class="act"><span class="tag">契约交接 · 规范注入</span><br />按架构文档的组件与接口实现代码，全程遵守 <code>frontend-spec</code>，主入口为 <code>index.html</code>；架构未覆盖的细节只允许标 <code>// TODO</code>，不许擅自做架构决策。</div>
+      </div>
+
+      <div class="tr">
+        <div class="t">t4</div>
+        <div class="rcv">「代码已就绪，主入口 index.html」</div>
+        <div class="who">测试员<small>tester</small></div>
+        <div class="act"><span class="tag">质量门禁 · 评审独立</span><br />对照 PRD 逐条验收，再按 Rule 的「代码质量检查项」查合规，输出判定与 <b>责任方</b>。测试员不允许改代码，只能指出问题。</div>
+      </div>
+
+      <div class="tr loop">
+        <div class="t">t5</div>
+        <div class="rcv">「❌ 打回：移动端不可操作」</div>
+        <div class="who">架构师 → 开发者<small>先评估，再修复</small></div>
+        <div class="act"><span class="tag">反馈闭环 · 责任分流</span><br />打回<b>不直连开发者</b>：先让架构师判断这是实现错误还是架构缺失，再派开发者<b>只改受影响的文件</b>。多数「代码 Bug」其实是设计没说清，直连会让开发者替设计缺陷兜底。</div>
+      </div>
+
+      <div class="tr">
+        <div class="t">t6</div>
+        <div class="rcv">「代码已修复」</div>
+        <div class="who">测试员<small>tester</small></div>
+        <div class="act"><span class="tag">回归验证 · 收敛判定</span><br />只测两件事：移动端能操作，以及旧功能没被破坏。更新 <code>test-report.md</code> 并重新给判定。</div>
+      </div>
+
+      <div class="tr end">
+        <div class="t">t7</div>
+        <div class="rcv">「✅ 交付确认」</div>
+        <div class="who">不派遣<small>终止</small></div>
+        <div class="act"><span class="tag">终止条件 · 熔断</span><br />整理成果回复用户。另一条终止边：<b>同一 Bug 返工 ≥ 2 次仍未通过，升级给用户决策</b>——两次足以区分「Agent 修不了」和「需求本身矛盾」，继续重试只会同错重犯。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="evidence">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">04</div>
+      <h2>验证：一次真实的打回，一次真实的收敛
+        <small>这套设计不是纸面流程。项目中期加入「游戏必须在移动端也能操作」这条新约束，整条链完整跑了一轮打回—修复—复验。</small>
+      </h2>
+    </div>
+
+    <div class="steps">
+      <div class="step bad">
+        <span class="lbl">STEP 01 / 打回</span>
+        <h3>❌ 判定不通过</h3>
+        <p>测试报告 v2.0 给出两条：移动端无法操作；主入口缺 <code>index.html</code>，违反 Rule 里的交付物约定。责任方被明确标注为开发者。</p>
+      </div>
+      <div class="step">
+        <span class="lbl">STEP 02 / 最小改动</span>
+        <h3>只改受影响的文件</h3>
+        <p>先经架构师评估影响范围，再改输入处理、主入口、样式与装配四个文件；游戏核心的六个模块零改动。工作区没有 git，改用逐文件审查代替 diff 来证明。</p>
+      </div>
+      <div class="step good">
+        <span class="lbl">STEP 03 / 复验</span>
+        <h3>✅ 交付确认</h3>
+        <p>测试报告 v3.0：移动端可操作、桌面端回归、代码合规三组全通过；58 项断言 58 通过；2 项非阻断问题记入待修复清单后交付，不阻塞。</p>
+      </div>
+    </div>
+
+    <div class="facts">
+      <div class="fact"><b>13 个文件</b><span>全部平铺在项目根目录，文件名遵循同一套命名规范</span></div>
+      <div class="fact"><b>0 个框架依赖</b><span>原生 HTML / CSS / ES6+，双击 index.html 即玩，离线可用</span></div>
+      <div class="fact"><b>桌面 + 移动端</b><span>键盘与触控共用同一个方向队列，防 180° 掉头的校验只写一处</span></div>
+      <div class="fact"><b>2 项已知问题</b><span>非阻断问题显式记入清单后交付，而不是隐瞒或无限修复</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="review">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">05</div>
+      <h2>反思：这套东西哪里还不成立
+        <small>一个只有单样本、且规则由人预先写定的系统，能证明的事情是有限的。</small>
+      </h2>
+    </div>
+
+    <ol class="notes">
+      <li>
+        <b>样本量只有 1，且是同一类需求</b>
+        <p>「打回路由有效」目前只是这一个项目的观察。换成需求更模糊、或没有客观验收标准的任务（比如文案、设计稿），责任方可能根本判不出来。</p>
+      </li>
+      <li>
+        <b>规则是人预先写定的，不是 Agent 学出来的</b>
+        <p>共享 Rule 的条款来自我对「前端交付应该长什么样」的判断。Agent 只是在执行和校验，它并不会自己发现规范缺失——这既是可控性来源，也是能力上限。</p>
+      </li>
+      <li>
+        <b>熔断阈值 2 次是拍的</b>
+        <p>没有实验支撑。它可能过早放弃一个只需要第三次就能修好的问题；也可能对某些任务过于宽松。要定这个数，需要跑多组任务记录返工分布。</p>
+      </li>
+      <li>
+        <b>验收是自洽的，不是被用户验证的</b>
+        <p>测试员对照的是产品经理自己写的验收标准。标准本身错了，全链都会「通过」。我加了一道产品经理澄清回路，但它依赖测试员判断出「这是标准歧义」，而不是「实现错误」。</p>
+      </li>
+      <li>
+        <b>没有量化成本</b>
+        <p>没统计 token 消耗、端到端时延和人工干预次数。所以现在只能说「跑通了」，不能说「比单 Agent 更划算」——这需要对照实验。</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <div><b>王玟雅</b>　西安电子科技大学 · 电子信息科学与技术</div>
+    <div>本项目为独立完成的课程设计　·　产物：可离线运行的浏览器小游戏</div>
+  </div>
+</footer>
+
+</body>
+</html>
